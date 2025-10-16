@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Career Assessment Generator (RIASEC)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Print: show results cleanly; hide inputs/controls and non-essential UI */
+    @media print {
+      #leftPanel, #controlBar, #storageBar, #tryBar, #modeHelp, #footerNote { display: none !important; }
+      body { background: white; }
+      #appContainer { box-shadow: none !important; }
+      .no-print { display: none !important; }
+      .print\:block { display: block !important; }
+      .print\:mt-4 { margin-top: 1rem !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div id="appContainer" class="mx-auto max-w-7xl p-4 md:p-6">
+    <!-- Header -->
+    <header class="mb-4">
+      <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">Career Assessment Generator (RIASEC)</h1>
+      <p class="text-sm text-slate-500">Single-file app • Works offline • Tailwind + Plain JS</p>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Left Panel -->
+      <section id="leftPanel" class="bg-white rounded-2xl shadow p-4 md:p-6 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-medium">Participant Name</label>
+            <input id="name" type="text" class="mt-1 w-full rounded-xl border-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="e.g., Jordan Lee" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Record Name (for Save/Load)</label>
+            <div class="flex gap-2">
+              <input id="recordName" type="text" class="mt-1 w-full rounded-xl border-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="e.g., jordan-2025-10-16" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium">Notes</label>
+          <textarea id="notes" rows="2" class="mt-1 w-full rounded-xl border-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="Context, interests, constraints..."></textarea>
+        </div>
+
+        <!-- Scores -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div class="p-3 rounded-xl border border-slate-200">
+            <label class="block text-xs font-semibold text-slate-600">R — Realistic</label>
+            <input id="R" type="number" min="0" max="40" class="mt-1 w-full rounded-lg border-slate-200" placeholder="0–40" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <label class="block text-xs font-semibold text-slate-600">I — Investigative</label>
+            <input id="I" type="number" min="0" max="40" class="mt-1 w-full rounded-lg border-slate-200" placeholder="0–40" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <label class="block text-xs font-semibold text-slate-600">A — Artistic</label>
+            <input id="A" type="number" min="0" max="40" class="mt-1 w-full rounded-lg border-slate-200" placeholder="0–40" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <label class="block text-xs font-semibold text-slate-600">S — Social</label>
+            <input id="S" type="number" min="0" max="40" class="mt-1 w-full rounded-lg border-slate-200" placeholder="0–40" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <label class="block text-xs font-semibold text-slate-600">E — Enterprising</label>
+            <input id="E" type="number" min="0" max="40" class="mt-1 w-full rounded-lg border-slate-200" placeholder="0–40" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <label class="block text-xs font-semibold text-slate-600">C — Conventional</label>
+            <input id="C" type="number" min="0" max="40" class="mt-1 w-full rounded-lg border-slate-200" placeholder="0–40" />
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl border border-slate-200">
+            <label class="inline-flex items-center gap-2">
+              <input id="apprenticeOnly" type="checkbox" class="rounded" />
+              <span class="text-sm font-medium">Show Apprenticeships Only</span>
+            </label>
+            <p class="text-xs text-slate-500 mt-1">Soft bias toward trades/energy/manufacturing/utilities/transport.</p>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <div class="flex items-center gap-2">
+              <input id="limitEdu" type="checkbox" class="rounded" />
+              <span class="text-sm font-medium">Limit to Education Level</span>
+            </div>
+            <select id="eduLevel" class="mt-2 w-full rounded-lg border-slate-200">
+              <option value="any">Any</option>
+              <option value="hs">HS/GED</option>
+              <option value="postsec">Postsec Certificate</option>
+              <option value="assoc">Associate</option>
+              <option value="bachelor">Bachelor</option>
+              <option value="grad">Graduate</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div id="modeTabs" class="flex flex-wrap gap-2">
+          <button data-mode="simple" class="mode-btn px-3 py-2 rounded-xl bg-indigo-600 text-white shadow-sm">Simple</button>
+          <button data-mode="expanded" class="mode-btn px-3 py-2 rounded-xl bg-slate-100 text-slate-700">Expanded</button>
+          <button data-mode="threeTwo" class="mode-btn px-3 py-2 rounded-xl bg-slate-100 text-slate-700">3 + 2</button>
+        </div>
+        <p id="modeHelp" class="text-xs text-slate-500">Simple: 5 titles only. Expanded: ideal profile + industries/goals. 3+2: three realistic + two fine-tuned picks.</p>
+
+        <!-- Control Bar -->
+        <div id="controlBar" class="flex flex-wrap gap-2">
+          <button id="btnGenerate" class="px-4 py-2 rounded-xl bg-indigo-600 text-white shadow hover:bg-indigo-700">Generate</button>
+          <button id="btnReset" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">Reset</button>
+          <button id="btnExport" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">Export JSON</button>
+          <button id="btnPrint" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">Print</button>
+        </div>
+
+        <!-- Storage Bar -->
+        <div id="storageBar" class="flex flex-wrap gap-2 items-center">
+          <button id="btnSave" class="px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-black">Save</button>
+          <select id="savedList" class="px-3 py-2 rounded-xl border border-slate-200"></select>
+          <button id="btnLoad" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">Load</button>
+          <button id="btnDelete" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Delete</button>
+        </div>
+
+        <!-- Try Me -->
+        <div id="tryBar" class="flex items-center gap-3">
+          <button id="btnTry" class="px-3 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">Try me (demo scores)</button>
+          <span class="text-xs text-slate-500">Demo: R18 I13 A29 S21 E21 C13</span>
+        </div>
+      </section>
+
+      <!-- Right Panel -->
+      <section id="rightPanel" class="bg-white rounded-2xl shadow p-4 md:p-6">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-semibold">Results</h2>
+            <p class="text-xs text-slate-500">Mode: <span id="modeLabel" class="font-medium">Simple</span></p>
+          </div>
+          <div class="text-right">
+            <p class="text-sm"><span class="font-medium">Participant:</span> <span id="printName" class="font-mono">—</span></p>
+          </div>
+        </div>
+        <hr class="my-3">
+        <div id="results" class="space-y-3">
+          <p class="text-sm text-slate-500">Enter scores and click <span class="font-semibold">Generate</span>.</p>
+        </div>
+
+        <!-- Footer (Print) -->
+        <div id="footerNote" class="mt-6 text-xs text-slate-500">
+          <p class="print:block hidden print:mt-4">
+            Footer: Career Navigator __________________ | Date __________
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    /* =========================
+       Dataset (~60+ careers)
+       sector in {Construction, Energy, Manufacturing, Transportation, Utilities, Healthcare, IT, Finance, Education, Arts, Public Service, Agriculture, Hospitality, Retail, Science}
+       edu in {hs, postsec, assoc, bachelor, grad}
+       ========================= */
+    const CAREERS = [
+      // Construction / Trades
+      { title: 'Electrician', holland: 'RIE', sector: 'Construction', edu: 'postsec', salary: 63000, onet: '47-2111.00' },
+      { title: 'Plumber', holland: 'RSE', sector: 'Construction', edu: 'postsec', salary: 62000, onet: '47-2152.02' },
+      { title: 'Carpenter', holland: 'RCE', sector: 'Construction', edu: 'postsec', salary: 54000, onet: '47-2031.00' },
+      { title: 'HVAC Technician', holland: 'RIC', sector: 'Construction', edu: 'postsec', salary: 58000, onet: '49-9021.01' },
+      { title: 'Welder', holland: 'RCE', sector: 'Manufacturing', edu: 'postsec', salary: 52000, onet: '51-4121.06' },
+      { title: 'Industrial Maintenance Tech', holland: 'RIC', sector: 'Manufacturing', edu: 'postsec', salary: 60000, onet: '49-9041.00' },
+      { title: 'Elevator Installer', holland: 'RCE', sector: 'Construction', edu: 'postsec', salary: 88000, onet: '47-4021.00' },
+      { title: 'Sheet Metal Worker', holland: 'RCE', sector: 'Construction', edu: 'postsec', salary: 55000, onet: '47-2211.00' },
+      { title: 'Lineworker (Power)', holland: 'RIE', sector: 'Utilities', edu: 'postsec', salary: 78000, onet: '49-9051.00' },
+      { title: 'Solar PV Installer', holland: 'RIE', sector: 'Energy', edu: 'postsec', salary: 50000, onet: '47-2231.00' },
+      { title: 'Wind Turbine Technician', holland: 'RIE', sector: 'Energy', edu: 'postsec', salary: 61000, onet: '49-9081.00' },
+      { title: 'Heavy Equipment Operator', holland: 'RCE', sector: 'Construction', edu: 'postsec', salary: 56000, onet: '53-7033.00' },
+      { title: 'Industrial Electrician', holland: 'RIE', sector: 'Manufacturing', edu: 'postsec', salary: 67000, onet: '47-2111.00' },
+
+      // Transportation
+      { title: 'Commercial Driver (CDL)', holland: 'RCE', sector: 'Transportation', edu: 'hs', salary: 58000, onet: '53-3032.00' },
+      { title: 'Logistics Coordinator', holland: 'CER', sector: 'Transportation', edu: 'assoc', salary: 52000, onet: '13-1081.00' },
+      { title: 'Aviation Maintenance Tech', holland: 'RIE', sector: 'Transportation', edu: 'postsec', salary: 69000, onet: '49-3011.00' },
+      { title: 'Auto Technician', holland: 'REC', sector: 'Transportation', edu: 'postsec', salary: 51000, onet: '49-3023.00' },
+
+      // Manufacturing
+      { title: 'CNC Machinist', holland: 'RCE', sector: 'Manufacturing', edu: 'postsec', salary: 56000, onet: '51-4041.00' },
+      { title: 'Quality Technician', holland: 'IRC', sector: 'Manufacturing', edu: 'assoc', salary: 52000, onet: '17-3026.00' },
+      { title: 'Process Technician', holland: 'RIC', sector: 'Manufacturing', edu: 'assoc', salary: 60000, onet: '51-8099.04' },
+      { title: 'Industrial Designer', holland: 'ARI', sector: 'Manufacturing', edu: 'bachelor', salary: 72000, onet: '27-1021.00' },
+
+      // Utilities / Energy (additional)
+      { title: 'Water Treatment Operator', holland: 'REC', sector: 'Utilities', edu: 'postsec', salary: 56000, onet: '51-8031.00' },
+      { title: 'Power Plant Operator', holland: 'RIC', sector: 'Utilities', edu: 'assoc', salary: 85000, onet: '51-8013.00' },
+      { title: 'Substation Technician', holland: 'RIE', sector: 'Utilities', edu: 'postsec', salary: 75000, onet: '49-9051.00' },
+
+      // Healthcare
+      { title: 'Medical Assistant', holland: 'SCR', sector: 'Healthcare', edu: 'postsec', salary: 39000, onet: '31-9092.00' },
+      { title: 'Dental Assistant', holland: 'SEC', sector: 'Healthcare', edu: 'postsec', salary: 42000, onet: '31-9091.00' },
+      { title: 'Radiologic Technologist', holland: 'IRC', sector: 'Healthcare', edu: 'assoc', salary: 68000, onet: '29-2034.00' },
+      { title: 'Registered Nurse', holland: 'SIC', sector: 'Healthcare', edu: 'assoc', salary: 78000, onet: '29-1141.00' },
+      { title: 'Pharmacy Technician', holland: 'CSE', sector: 'Healthcare', edu: 'postsec', salary: 39000, onet: '29-2052.00' },
+      { title: 'Physical Therapy Assistant', holland: 'SRI', sector: 'Healthcare', edu: 'assoc', salary: 62000, onet: '31-2021.00' },
+      { title: 'Health Information Technician', holland: 'CIR', sector: 'Healthcare', edu: 'assoc', salary: 52000, onet: '29-9021.00' },
+
+      // IT
+      { title: 'Help Desk Specialist', holland: 'CIR', sector: 'IT', edu: 'postsec', salary: 50000, onet: '15-1232.00' },
+      { title: 'Web Developer', holland: 'AIR', sector: 'IT', edu: 'assoc', salary: 78000, onet: '15-1254.00' },
+      { title: 'Data Analyst', holland: 'IRC', sector: 'IT', edu: 'bachelor', salary: 82000, onet: '15-2051.00' },
+      { title: 'Network Administrator', holland: 'IRE', sector: 'IT', edu: 'assoc', salary: 76000, onet: '15-1244.00' },
+      { title: 'Cybersecurity Analyst', holland: 'IRE', sector: 'IT', edu: 'bachelor', salary: 98000, onet: '15-1212.00' },
+      { title: 'UX Designer', holland: 'ASI', sector: 'IT', edu: 'bachelor', salary: 92000, onet: '15-1255.01' },
+
+      // Finance / Business
+      { title: 'Bookkeeper', holland: 'CEI', sector: 'Finance', edu: 'postsec', salary: 47000, onet: '43-3031.00' },
+      { title: 'Accountant', holland: 'CIE', sector: 'Finance', edu: 'bachelor', salary: 78000, onet: '13-2011.00' },
+      { title: 'Financial Analyst', holland: 'IEC', sector: 'Finance', edu: 'bachelor', salary: 88000, onet: '13-2051.00' },
+      { title: 'Loan Officer', holland: 'ECS', sector: 'Finance', edu: 'assoc', salary: 70000, onet: '13-2072.00' },
+      { title: 'Insurance Claims Adjuster', holland: 'CIE', sector: 'Finance', edu: 'assoc', salary: 67000, onet: '13-1031.00' },
+
+      // Education / Social
+      { title: 'Teacher (K-12)', holland: 'SIA', sector: 'Education', edu: 'bachelor', salary: 56000, onet: '25-2022.00' },
+      { title: 'School Counselor', holland: 'SIA', sector: 'Education', edu: 'grad', salary: 64000, onet: '21-1012.00' },
+      { title: 'Corporate Trainer', holland: 'SEC', sector: 'Education', edu: 'bachelor', salary: 72000, onet: '13-1151.00' },
+      { title: 'Social Worker', holland: 'SIA', sector: 'Public Service', edu: 'bachelor', salary: 56000, onet: '21-1021.00' },
+
+      // Arts / Media
+      { title: 'Graphic Designer', holland: 'ARI', sector: 'Arts', edu: 'assoc', salary: 56000, onet: '27-1024.00' },
+      { title: 'Video Editor', holland: 'ARI', sector: 'Arts', edu: 'assoc', salary: 62000, onet: '27-4032.00' },
+      { title: 'Photographer', holland: 'ARI', sector: 'Arts', edu: 'postsec', salary: 47000, onet: '27-4021.00' },
+      { title: 'Copywriter', holland: 'AEI', sector: 'Arts', edu: 'bachelor', salary: 68000, onet: '27-3043.05' },
+      { title: 'Producer/Production Manager', holland: 'EAI', sector: 'Arts', edu: 'bachelor', salary: 76000, onet: '27-2012.05' },
+
+      // Public Service / Safety
+      { title: 'Police Officer', holland: 'RES', sector: 'Public Service', edu: 'postsec', salary: 65000, onet: '33-3051.00' },
+      { title: 'Firefighter', holland: 'RSE', sector: 'Public Service', edu: 'postsec', salary: 61000, onet: '33-2011.00' },
+      { title: 'EMT/Paramedic', holland: 'SRE', sector: 'Public Service', edu: 'postsec', salary: 48000, onet: '29-2042.00' },
+      { title: 'Correctional Officer', holland: 'RSE', sector: 'Public Service', edu: 'hs', salary: 50000, onet: '33-3012.00' },
+      { title: 'Public Works Technician', holland: 'REC', sector: 'Public Service', edu: 'postsec', salary: 52000, onet: '47-4051.00' },
+
+      // Agriculture
+      { title: 'Heavy Farm Equipment Tech', holland: 'RCE', sector: 'Agriculture', edu: 'postsec', salary: 56000, onet: '49-3041.00' },
+      { title: 'Agricultural Technician', holland: 'RIC', sector: 'Agriculture', edu: 'assoc', salary: 52000, onet: '19-4012.00' },
+      { title: 'Precision Agriculture Specialist', holland: 'IRE', sector: 'Agriculture', edu: 'assoc', salary: 60000, onet: '19-4099.01' },
+
+      // Hospitality / Retail / Admin
+      { title: 'Restaurant Manager', holland: 'ESR', sector: 'Hospitality', edu: 'assoc', salary: 57000, onet: '11-9051.00' },
+      { title: 'Hotel Front Office Manager', holland: 'ESC', sector: 'Hospitality', edu: 'assoc', salary: 54000, onet: '11-9081.00' },
+      { title: 'Retail Store Manager', holland: 'ECS', sector: 'Retail', edu: 'assoc', salary: 56000, onet: '11-1021.00' },
+      { title: 'Administrative Assistant', holland: 'CES', sector: 'Retail', edu: 'postsec', salary: 45000, onet: '43-6011.00' },
+      { title: 'Event Coordinator', holland: 'ESA', sector: 'Hospitality', edu: 'assoc', salary: 52000, onet: '13-1121.00' },
+
+      // Science / Engineering
+      { title: 'Laboratory Technician', holland: 'IRC', sector: 'Science', edu: 'assoc', salary: 52000, onet: '19-4031.00' },
+      { title: 'Environmental Technician', holland: 'IRE', sector: 'Science', edu: 'assoc', salary: 54000, onet: '19-4042.00' },
+      { title: 'Civil Engineering Technician', holland: 'IRC', sector: 'Science', edu: 'assoc', salary: 60000, onet: '17-3022.00' },
+      { title: 'Mechanical Engineer', holland: 'IRE', sector: 'Science', edu: 'bachelor', salary: 98000, onet: '17-2141.00' },
+      { title: 'Electrical Engineer', holland: 'IRE', sector: 'Science', edu: 'bachelor', salary: 102000, onet: '17-2071.00' },
+      { title: 'GIS Technician', holland: 'IRC', sector: 'Science', edu: 'assoc', salary: 58000, onet: '15-1299.08' },
+
+      // More IT / Office / Sales
+      { title: 'Business Analyst', holland: 'IEC', sector: 'Finance', edu: 'bachelor', salary: 88000, onet: '13-1111.00' },
+      { title: 'Sales Representative (B2B)', holland: 'ECS', sector: 'Finance', edu: 'assoc', salary: 70000, onet: '41-4012.00' },
+      { title: 'Project Coordinator', holland: 'CES', sector: 'IT', edu: 'assoc', salary: 62000, onet: '13-1082.00' },
+      { title: 'Procurement Specialist', holland: 'CEI', sector: 'Manufacturing', edu: 'assoc', salary: 64000, onet: '13-1023.00' },
+      { title: 'Supply Chain Analyst', holland: 'IEC', sector: 'Transportation', edu: 'bachelor', salary: 82000, onet: '13-1081.00' },
+      { title: 'Security Guard (Industrial)', holland: 'REC', sector: 'Manufacturing', edu: 'hs', salary: 38000, onet: '33-9032.00' },
+      { title: 'Facilities Coordinator', holland: 'CER', sector: 'Utilities', edu: 'assoc', salary: 56000, onet: '11-3013.00' },
+      { title: 'Drafter (CAD)', holland: 'RIA', sector: 'Construction', edu: 'assoc', salary: 56000, onet: '17-3011.00' },
+      { title: 'Estimator (Construction)', holland: 'IRE', sector: 'Construction', edu: 'assoc', salary: 72000, onet: '13-1051.00' },
+      { title: 'Safety Technician', holland: 'IRS', sector: 'Manufacturing', edu: 'assoc', salary: 60000, onet: '29-9012.00' },
+      { title: 'Maintenance Planner', holland: 'CER', sector: 'Manufacturing', edu: 'assoc', salary: 68000, onet: '11-3051.04' },
+      { title: 'Operations Coordinator', holland: 'CES', sector: 'Transportation', edu: 'assoc', salary: 60000, onet: '13-1082.00' }
+    ];
+
+    /* =========================
+       Helpers & State
+       ========================= */
+    const POS_WEIGHTS = { 0: 1.0, 1: 0.7, 2: 0.4 };
+    const NOT_LISTED_WEIGHT = 0.15;
+    const APPRENTICE_SECTORS = new Set(['Construction','Energy','Manufacturing','Transportation','Utilities']);
+    const EDU_ORDER = { 'hs': 0, 'postsec': 1, 'assoc': 2, 'bachelor': 3, 'grad': 4, 'any': 99 };
+
+    const els = {
+      name: document.getElementById('name'),
+      recordName: document.getElementById('recordName'),
+      notes: document.getElementById('notes'),
+      R: document.getElementById('R'),
+      I: document.getElementById('I'),
+      A: document.getElementById('A'),
+      S: document.getElementById('S'),
+      E: document.getElementById('E'),
+      C: document.getElementById('C'),
+      apprenticeOnly: document.getElementById('apprenticeOnly'),
+      limitEdu: document.getElementById('limitEdu'),
+      eduLevel: document.getElementById('eduLevel'),
+      modeTabs: document.getElementById('modeTabs'),
+      modeLabel: document.getElementById('modeLabel'),
+      results: document.getElementById('results'),
+      savedList: document.getElementById('savedList'),
+      printName: document.getElementById('printName'),
+
+      // Buttons
+      btnGenerate: document.getElementById('btnGenerate'),
+      btnReset: document.getElementById('btnReset'),
+      btnSave: document.getElementById('btnSave'),
+      btnLoad: document.getElementById('btnLoad'),
+      btnDelete: document.getElementById('btnDelete'),
+      btnExport: document.getElementById('btnExport'),
+      btnPrint: document.getElementById('btnPrint'),
+      btnTry: document.getElementById('btnTry')
+    };
+
+    let currentMode = 'simple'; // simple | expanded | threeTwo
+
+    /* =========================
+       Scoring & Generation
+       ========================= */
+    function getScores() {
+      const vals = {
+        R: parseInt(els.R.value || 0, 10),
+        I: parseInt(els.I.value || 0, 10),
+        A: parseInt(els.A.value || 0, 10),
+        S: parseInt(els.S.value || 0, 10),
+        E: parseInt(els.E.value || 0, 10),
+        C: parseInt(els.C.value || 0, 10)
+      };
+      // Clamp 0..40 defensively
+      for (const k of Object.keys(vals)) {
+        vals[k] = Math.max(0, Math.min(40, Number.isFinite(vals[k]) ? vals[k] : 0));
+      }
+      return vals;
+    }
+
+    function normalizeScores(S) {
+      // w_L = S_L / 40
+      return {
+        R: S.R / 40, I: S.I / 40, A: S.A / 40,
+        S: S.S / 40, E: S.E / 40, C: S.C / 40
+      };
+    }
+
+    function scoreCareer(career, S, W, filters) {
+      const code = (career.holland || '').toUpperCase();
+      const letters = ['R','I','A','S','E','C'];
+      const posIndex = {};
+      letters.forEach(l => { posIndex[l] = code.indexOf(l); });
+
+      // base score across all six letters
+      let total = 0;
+      for (const l of letters) {
+        const p = posIndex[l];
+        const weight = (p === -1) ? NOT_LISTED_WEIGHT : POS_WEIGHTS[p] ?? NOT_LISTED_WEIGHT;
+        total += W[l] * weight;
+
+        // penalty if S_L < 10
+        if (S[l] < 10) {
+          const pen = ((10 - S[l]) / 40) * weight;
+          total -= pen;
+        }
+      }
+
+      // Apprenticeship Only bias (soft): multiply non-target sectors
+      if (filters.apprenticeOnly && !APPRENTICE_SECTORS.has(career.sector)) {
+        total *= 0.6;
+      }
+
+      // Education limit
+      if (filters.limitEdu) {
+        const selected = els.eduLevel.value;
+        if (selected !== 'any') {
+          const need = EDU_ORDER[selected];
+          const have = EDU_ORDER[career.edu] ?? 99;
+          if (have > need) return -Infinity; // disqualify
+        }
+      }
+
+      return total;
+    }
+
+    function generateRankedCareers(filters) {
+      const S = getScores();
+      const W = normalizeScores(S);
+      const ranked = CAREERS.map(c => {
+        return { career: c, score: scoreCareer(c, S, W, filters) };
+      }).filter(x => Number.isFinite(x.score))
+        .sort((a, b) => b.score - a.score);
+      return { ranked, S };
+    }
+
+    /* =========================
+       Rendering
+       ========================= */
+    function renderSimple(ranked) {
+      // Exactly top 5 titles, no extras
+      const top5 = ranked.slice(0, 5).map(x => x.career.title);
+      const ol = document.createElement('ol');
+      ol.className = 'list-decimal list-inside space-y-1 text-base';
+      top5.forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = t;
+        ol.appendChild(li);
+      });
+      return ol;
+    }
+
+    function hollandSummaryLetters(S) {
+      const entries = Object.entries(S).sort((a,b)=>b[1]-a[1]);
+      return entries.slice(0,3).map(e=>e[0]).join('');
+    }
+
+    const PROFILE_SNIPPETS = {
+      'R': 'Hands-on builder',
+      'I': 'Analytical problem-solver',
+      'A': 'Creative maker',
+      'S': 'Organized helper',
+      'E': 'Persuasive leader',
+      'C': 'Detail-driven organizer'
+    };
+
+    const INDUSTRY_HINTS = {
+      R: ['Construction', 'Energy/Utilities', 'Manufacturing', 'Transportation'],
+      I: ['Science & Engineering', 'Data/IT', 'Environmental'],
+      A: ['Design/Media', 'Marketing', 'Product'],
+      S: ['Healthcare/Education', 'Community Services', 'Training'],
+      E: ['Business/Finance', 'Sales', 'Operations'],
+      C: ['Administration', 'Compliance', 'Quality/Logistics']
+    };
+
+    const GOAL_HINTS = {
+      R: ['Build or fix tangible things', 'Work with tools/equipment', 'See concrete results'],
+      I: ['Investigate and improve systems', 'Use data and logic', 'Solve complex problems'],
+      A: ['Create visuals or content', 'Innovate new ideas', 'Express style and form'],
+      S: ['Help people grow', 'Teach/support teams', 'Communicate clearly'],
+      E: ['Lead projects/people', 'Drive outcomes', 'Grow revenue or impact'],
+      C: ['Organize processes', 'Ensure accuracy', 'Keep operations on track']
+    };
+
+    function profileSentenceFromTop(S) {
+      const sorted = Object.entries(S).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+      const picks = sorted.slice(0,3);
+      const phrases = picks.map(l => PROFILE_SNIPPETS[l]);
+      // Deduplicate adjectives
+      const uniq = [...new Set(phrases)].filter(Boolean);
+      if (!uniq.length) return 'Balanced generalist';
+      if (uniq.length === 1) return uniq[0];
+      if (uniq.length === 2) return `${uniq[0]} + ${uniq[1]}`;
+      return `${uniq[0]} • ${uniq[1]} • ${uniq[2]}`;
+    }
+
+    function bulletsFromTop(hints, S, count=6) {
+      const sorted = Object.entries(S).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+      const out = [];
+      for (const l of sorted) {
+        const arr = hints[l] || [];
+        for (const item of arr) {
+          if (!out.includes(item)) out.push(item);
+          if (out.length >= count) break;
+        }
+        if (out.length >= count) break;
+      }
+      return out.slice(0, count);
+    }
+
+    function renderExpanded(ranked, S) {
+      const wrap = document.createElement('div');
+      wrap.className = 'space-y-4';
+
+      // Ideal Career Profile (one block)
+      const profileCard = document.createElement('div');
+      profileCard.className = 'rounded-2xl border border-slate-200 p-4 bg-slate-50';
+      const title = document.createElement('h3');
+      title.className = 'font-semibold mb-1';
+      title.textContent = 'Ideal Career Profile';
+      const p = document.createElement('p');
+      p.className = 'text-sm text-slate-700';
+      p.textContent = profileSentenceFromTop(S);
+
+      const industries = bulletsFromTop(INDUSTRY_HINTS, S, 6);
+      const goals = bulletsFromTop(GOAL_HINTS, S, 6);
+
+      const inds = document.createElement('div');
+      inds.className = 'mt-3';
+      inds.innerHTML = '<div class="text-sm font-medium mb-1">Industries</div>';
+      const ulI = document.createElement('ul');
+      ulI.className = 'list-disc list-inside text-sm text-slate-700 space-y-1';
+      industries.forEach(i => { const li = document.createElement('li'); li.textContent = i; ulI.appendChild(li); });
+      inds.appendChild(ulI);
+
+      const gls = document.createElement('div');
+      gls.className = 'mt-3';
+      gls.innerHTML = '<div class="text-sm font-medium mb-1">Work Goals</div>';
+      const ulG = document.createElement('ul');
+      ulG.className = 'list-disc list-inside text-sm text-slate-700 space-y-1';
+      goals.forEach(g => { const li = document.createElement('li'); li.textContent = g; ulG.appendChild(li); });
+      gls.appendChild(ulG);
+
+      const loc = document.createElement('div');
+      loc.className = 'mt-3';
+      loc.innerHTML = '<div class="text-sm font-medium mb-1">Local Company Examples (placeholders)</div><p class="text-sm text-slate-600">Omaha Energy Co., Metro Manufacturing, Riverbend Health, Prairie Tech</p>';
+
+      profileCard.appendChild(title);
+      profileCard.appendChild(p);
+      profileCard.appendChild(inds);
+      profileCard.appendChild(gls);
+      profileCard.appendChild(loc);
+      wrap.appendChild(profileCard);
+
+      // Top careers list (richer cards) — show top 8
+      const list = document.createElement('div');
+      list.className = 'grid md:grid-cols-2 gap-3';
+      ranked.slice(0, 8).forEach(({career, score}) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl border border-slate-200 p-4';
+        const h = document.createElement('div');
+        h.className = 'font-medium';
+        h.textContent = career.title;
+        const meta = document.createElement('div');
+        meta.className = 'text-xs text-slate-500';
+        meta.textContent = `${career.sector} • Edu: ${career.edu.toUpperCase()}${career.salary? ' • ~$' + career.salary.toLocaleString(): ''}`;
+        const link = document.createElement('a');
+        link.className = 'text-xs text-indigo-600 hover:underline';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.href = career.onet ? `https://www.onetonline.org/link/summary/${career.onet}` : `https://www.onetonline.org/find/quick?s=${encodeURIComponent(career.title)}`;
+        link.textContent = 'O*NET summary';
+        card.appendChild(h);
+        card.appendChild(meta);
+        card.appendChild(link);
+        list.appendChild(card);
+      });
+      wrap.appendChild(list);
+      return wrap;
+    }
+
+    function renderThreePlusTwo(ranked) {
+      // First 3 "realistic" roles: prefer sectors with hands-on outputs OR code containing R
+      const realistic = [];
+      const fine = [];
+      for (const r of ranked) {
+        const { career } = r;
+        const handsOnSector = APPRENTICE_SECTORS.has(career.sector);
+        const hasR = (career.holland || '').includes('R');
+        if (realistic.length < 3 && (handsOnSector || hasR)) {
+          realistic.push(career);
+        } else {
+          fine.push(career);
+        }
+        if (realistic.length === 3 && fine.length >= 4) break; // collect enough to pick fine-tuned 2 later
+      }
+      const fineTuned = fine.filter(c => !realistic.includes(c)).slice(0, 2);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'space-y-4';
+
+      const sec1 = document.createElement('div');
+      sec1.className = 'rounded-xl border border-slate-200 p-4 bg-slate-50';
+      sec1.innerHTML = '<div class="font-semibold mb-2">3 Realistic Picks</div>';
+      const ol1 = document.createElement('ol');
+      ol1.className = 'list-decimal list-inside space-y-1';
+      realistic.slice(0,3).forEach(c => { const li = document.createElement('li'); li.textContent = c.title; ol1.appendChild(li); });
+      sec1.appendChild(ol1);
+
+      const sec2 = document.createElement('div');
+      sec2.className = 'rounded-xl border border-slate-200 p-4';
+      sec2.innerHTML = '<div class="font-semibold mb-2">2 Fine-Tuned Picks</div>';
+      const ol2 = document.createElement('ol');
+      ol2.className = 'list-decimal list-inside space-y-1';
+      fineTuned.slice(0,2).forEach(c => { const li = document.createElement('li'); li.textContent = c.title; ol2.appendChild(li); });
+      sec2.appendChild(ol2);
+
+      wrap.appendChild(sec1);
+      wrap.appendChild(sec2);
+      return wrap;
+    }
+
+    function renderResults() {
+      const filters = {
+        apprenticeOnly: els.apprenticeOnly.checked,
+        limitEdu: els.limitEdu.checked
+      };
+      const { ranked, S } = generateRankedCareers(filters);
+      els.results.innerHTML = '';
+
+      if (currentMode === 'simple') {
+        els.results.appendChild(renderSimple(ranked));
+      } else if (currentMode === 'expanded') {
+        els.results.appendChild(renderExpanded(ranked, S));
+      } else if (currentMode === 'threeTwo') {
+        els.results.appendChild(renderThreePlusTwo(ranked));
+      }
+    }
+
+    /* =========================
+       State Persistence
+       ========================= */
+    const UI_STATE_KEY = 'riasec_ui_state_v1';
+    const SAVE_PREFIX = 'riasec_record_';
+
+    function persistState() {
+      const state = {
+        name: els.name.value,
+        notes: els.notes.value,
+        scores: getScores(),
+        apprenticeOnly: els.apprenticeOnly.checked,
+        limitEdu: els.limitEdu.checked,
+        eduLevel: els.eduLevel.value,
+        mode: currentMode
+      };
+      localStorage.setItem(UI_STATE_KEY, JSON.stringify(state));
+      refreshSavedList();
+    }
+
+    function restoreState() {
+      const raw = localStorage.getItem(UI_STATE_KEY);
+      if (!raw) { refreshSavedList(); return; }
+      try {
+        const s = JSON.parse(raw);
+        els.name.value = s.name || '';
+        els.notes.value = s.notes || '';
+        const sc = s.scores || {};
+        for (const k of ['R','I','A','S','E','C']) {
+          els[k].value = typeof sc[k] === 'number' ? sc[k] : '';
+        }
+        els.apprenticeOnly.checked = !!s.apprenticeOnly;
+        els.limitEdu.checked = !!s.limitEdu;
+        els.eduLevel.value = s.eduLevel || 'any';
+        setMode(s.mode || 'simple', false);
+      } catch (e) {
+        console.warn('Failed to restore UI state', e);
+      }
+      refreshSavedList();
+    }
+
+    function saveRecord() {
+      const keyName = (els.recordName.value || '').trim();
+      if (!keyName) { alert('Enter a Record Name to save.'); return; }
+      const rec = {
+        when: new Date().toISOString(),
+        name: els.name.value,
+        notes: els.notes.value,
+        scores: getScores(),
+        apprenticeOnly: els.apprenticeOnly.checked,
+        limitEdu: els.limitEdu.checked,
+        eduLevel: els.eduLevel.value,
+        mode: currentMode
+      };
+      localStorage.setItem(SAVE_PREFIX + keyName, JSON.stringify(rec));
+      refreshSavedList();
+      alert('Saved.');
+    }
+
+    function loadRecord() {
+      const sel = els.savedList.value;
+      if (!sel) { alert('Select a record to load.'); return; }
+      const raw = localStorage.getItem(sel);
+      if (!raw) { alert('Record missing.'); return; }
+      try {
+        const rec = JSON.parse(raw);
+        els.recordName.value = sel.replace(SAVE_PREFIX, '');
+        els.name.value = rec.name || '';
+        els.notes.value = rec.notes || '';
+        for (const k of ['R','I','A','S','E','C']) els[k].value = rec.scores?.[k] ?? '';
+        els.apprenticeOnly.checked = !!rec.apprenticeOnly;
+        els.limitEdu.checked = !!rec.limitEdu;
+        els.eduLevel.value = rec.eduLevel || 'any';
+        setMode(rec.mode || 'simple', false);
+        persistState();
+        renderResults();
+      } catch (e) {
+        alert('Failed to load record.');
+      }
+    }
+
+    function deleteRecord() {
+      const sel = els.savedList.value;
+      if (!sel) { alert('Select a record to delete.'); return; }
+      if (!confirm('Delete this record?')) return;
+      localStorage.removeItem(sel);
+      refreshSavedList();
+      alert('Deleted.');
+    }
+
+    function refreshSavedList() {
+      const keys = Object.keys(localStorage).filter(k => k.startsWith(SAVE_PREFIX)).sort();
+      els.savedList.innerHTML = '';
+      const ph = document.createElement('option');
+      ph.value = '';
+      ph.textContent = '— Saved Records —';
+      els.savedList.appendChild(ph);
+      keys.forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = k.replace(SAVE_PREFIX, '');
+        els.savedList.appendChild(opt);
+      });
+    }
+
+    function exportJSON() {
+      const payload = {
+        meta: { app: 'Career Assessment Generator (RIASEC)', version: 1 },
+        state: {
+          name: els.name.value,
+          notes: els.notes.value,
+          scores: getScores(),
+          apprenticeOnly: els.apprenticeOnly.checked,
+          limitEdu: els.limitEdu.checked,
+          eduLevel: els.eduLevel.value,
+          mode: currentMode
+        }
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const recName = (els.recordName.value || 'riasec-record') + '.json';
+      a.href = url;
+      a.download = recName;
+      document.body.appendChild(a);
+      a.click();
+      URL.revokeObjectURL(url);
+      a.remove();
+    }
+
+    /* =========================
+       Mode Handling
+       ========================= */
+    function setMode(mode, rerender = true) {
+      currentMode = mode;
+      els.modeLabel.textContent = (mode === 'simple' ? 'Simple' : mode === 'expanded' ? 'Expanded' : '3 + 2');
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        if (btn.dataset.mode === mode) {
+          btn.className = 'mode-btn px-3 py-2 rounded-xl bg-indigo-600 text-white shadow-sm';
+        } else {
+          btn.className = 'mode-btn px-3 py-2 rounded-xl bg-slate-100 text-slate-700';
+        }
+      });
+      persistState();
+      if (rerender) renderResults();
+    }
+
+    /* =========================
+       UI Events
+       ========================= */
+    els.modeTabs.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-mode]');
+      if (!b) return;
+      setMode(b.dataset.mode);
+    });
+
+    els.btnGenerate.addEventListener('click', () => {
+      renderResults();
+      persistState();
+    });
+
+    els.btnReset.addEventListener('click', () => {
+      els.name.value = '';
+      els.notes.value = '';
+      ['R','I','A','S','E','C'].forEach(k => els[k].value = '');
+      els.apprenticeOnly.checked = false;
+      els.limitEdu.checked = false;
+      els.eduLevel.value = 'any';
+      setMode('simple');
+      els.results.innerHTML = '<p class="text-sm text-slate-500">Cleared. Enter scores and click <span class="font-semibold">Generate</span>.</p>';
+      persistState();
+    });
+
+    els.btnSave.addEventListener('click', saveRecord);
+    els.btnLoad.addEventListener('click', loadRecord);
+    els.btnDelete.addEventListener('click', deleteRecord);
+    els.btnExport.addEventListener('click', exportJSON);
+    els.btnPrint.addEventListener('click', () => {
+      els.printName.textContent = els.name.value || '—';
+      window.print();
+    });
+
+    els.btnTry.addEventListener('click', () => {
+      els.R.value = 18; els.I.value = 13; els.A.value = 29;
+      els.S.value = 21; els.E.value = 21; els.C.value = 13;
+      setMode(currentMode, false);
+      renderResults();
+      persistState();
+    });
+
+    // Persist on input changes
+    ['name','recordName','notes','R','I','A','S','E','C','apprenticeOnly','limitEdu','eduLevel'].forEach(id => {
+      (els[id] || {}).addEventListener?.('input', persistState);
+      (els[id] || {}).addEventListener?.('change', persistState);
+    });
+
+    // Keep Participant name mirrored for print footer header
+    els.name.addEventListener('input', () => els.printName.textContent = els.name.value || '—');
+
+    // Initialize
+    restoreState();
+    els.printName.textContent = els.name.value || '—';
+  </script>
+</body>
+</html>
